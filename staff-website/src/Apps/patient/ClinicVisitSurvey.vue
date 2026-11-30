@@ -5,6 +5,7 @@ import { cloudConfigured, listMyVisitSurveys, submitMyVisitSurvey, syncState } f
 
 const props = defineProps({
   appointments: { type: Array, default: () => [] },
+  demo: { type: Object, default: null },
   initialAppointmentId: { type: [Number, String], default: null },
 })
 
@@ -38,6 +39,11 @@ function chooseRequestedAppointment() {
 }
 
 async function refreshResponses() {
+  if (props.demo) {
+    submittedIds.value = new Set(props.demo.surveyIds)
+    chooseRequestedAppointment()
+    return
+  }
   if (!cloudConfigured || syncState.profile?.role !== 'patient') return
   loading.value = true
   error.value = ''
@@ -65,7 +71,8 @@ async function submit() {
   error.value = ''
   success.value = ''
   try {
-    await submitMyVisitSurvey({
+    const submitSurvey = props.demo ? props.demo.submitSurvey : submitMyVisitSurvey
+    await submitSurvey({
       appointment_id: Number(selectedId.value),
       overall: ratings.overall,
       wait_time: ratings.wait_time,
@@ -90,8 +97,8 @@ async function submit() {
     <p class="cf-intro">{{ t("Share your experience after a doctor or nurse marks your appointment as completed. Each survey is linked to one visit.") }}</p>
     <p v-if="success" class="cf-message cf-success" role="status">{{ t(success) }}</p>
     <p v-if="error" class="cf-message cf-error" role="alert">{{ t(error) }}</p>
-    <p v-if="!cloudConfigured" class="cf-message">{{ t("Connect ClinicFlow to Supabase to submit a survey.") }}</p>
-    <p v-else-if="syncState.profile?.role !== 'patient'" class="cf-message">{{ t("Sign in as a patient to see your visit surveys.") }}</p>
+    <p v-if="!demo && !cloudConfigured" class="cf-message">{{ t("Connect ClinicFlow to Supabase to submit a survey.") }}</p>
+    <p v-else-if="!demo && syncState.profile?.role !== 'patient'" class="cf-message">{{ t("Sign in as a patient to see your visit surveys.") }}</p>
     <p v-else-if="loading">{{ t("Loading your completed visits…") }}</p>
     <template v-else>
       <p v-if="!pending.length" class="cf-message">{{ t("No surveys awaiting your response. When your clinician completes a visit, the survey will appear here.") }}</p>

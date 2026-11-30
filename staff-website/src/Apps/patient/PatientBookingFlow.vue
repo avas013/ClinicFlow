@@ -34,8 +34,11 @@ const PROVIDERS = [
 
 const props = defineProps({
   initialDate: { type: String, default: '' },
+  demo: { type: Object, default: null },
 })
 const emit = defineEmits(['booked'])
+const useCloud = computed(() => cloudConfigured && !props.demo)
+const appointments = computed(() => props.demo ? props.demo.appointments : clinic.appointments)
 
 const form = reactive({ symptom: '', date: '', time: '' })
 const error = ref('')
@@ -54,7 +57,7 @@ const dateString = date =>
 
 const today = computed(() => dateString(new Date()))
 const patientName = computed(
-  () => syncState.profile?.full_name || 'Jordan Taylor',
+  () => props.demo ? props.demo.name : syncState.profile?.full_name || 'Jordan Taylor',
 )
 const appointmentType = computed(
   () => needsDoctor(form.symptom) ? 'doctor' : 'nurse',
@@ -177,7 +180,7 @@ function providersAt(time) {
     timeMinutes(time) >= timeMinutes(provider.start) &&
     timeMinutes(time) + 15 <= timeMinutes(provider.end) &&
     !slotOccupied(
-      clinic.appointments,
+      appointments.value,
       provider.name,
       form.date,
       time,
@@ -203,7 +206,7 @@ function localAvailableTimes() {
 
     if (
       patientSlotOccupied(
-        clinic.appointments,
+        appointments.value,
         patientName.value,
         form.date,
         time,
@@ -217,7 +220,7 @@ function localAvailableTimes() {
 }
 
 const availableTimes = computed(() =>
-  cloudConfigured ? remoteChoices.value : localAvailableTimes(),
+  useCloud.value ? remoteChoices.value : localAvailableTimes(),
 )
 
 const displayedTimes = computed(() => {
@@ -257,7 +260,7 @@ watch(
     availabilityLoading.value = false
     dropdownOpen.value = Boolean(date)
 
-    if (!symptom || !date || !cloudConfigured) return
+    if (!symptom || !date || !useCloud.value) return
 
     availabilityLoading.value = true
 
@@ -300,7 +303,7 @@ function assignLocalClinician(time) {
 
   available.sort((a, b) => {
     const count = clinician =>
-      clinic.appointments.filter(appointment =>
+      appointments.value.filter(appointment =>
         appointment.date === form.date &&
         appointment.doctor === clinician &&
         active(appointment),
@@ -331,7 +334,7 @@ async function submit() {
   booking.value = true
 
   try {
-    if (cloudConfigured) {
+    if (useCloud.value) {
       // The database assigns the clinician and prevents double bookings.
       await clinicflowBookPatientAuto({
         date: form.date,
@@ -345,7 +348,8 @@ async function submit() {
         throw new Error('That time is no longer available.')
       }
 
-      book({
+      const saveBooking = props.demo ? props.demo.book : book
+      saveBooking({
         patient: patientName.value,
         doctor: clinician,
         date: form.date,
@@ -361,7 +365,7 @@ async function submit() {
       cause.message || 'Booking failed. Choose another time or date.'
     dropdownOpen.value = true
 
-    if (cloudConfigured) {
+    if (useCloud.value) {
       try {
         remoteChoices.value = await clinicflowPatientAvailableTimes(
           form.date,

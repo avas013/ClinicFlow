@@ -9,13 +9,21 @@ import { language, t, formatDate, formatTime, countLabel } from '../../language.
 import PatientCalendar from './PatientCalendar.vue'
 import { CLINIC_ADDRESS, CLINIC_DAYS, CLINIC_HOURS } from '../../config/clinicDetails.js'
 
-const patientName = computed(() => syncState.profile?.full_name || 'Jordan Taylor')
-const queuePosition = computed(() => queue().findIndex(a => a.patient === patientName.value) + 1)
+const props = defineProps({ demo: { type: Object, default: null } })
+const patientName = computed(() => props.demo ? props.demo.name : syncState.profile?.full_name || 'Jordan Taylor')
+const notifications = computed(() => props.demo ? props.demo.notifications : syncState.notifications)
+function readNotification(id) {
+  if (props.demo) {
+    const note = props.demo.notifications.find(n => n.id === id)
+    if (note) note.read_at = new Date().toISOString()
+  } else return markRead(id)
+}
+const queuePosition = computed(() => props.demo ? 0 : queue().findIndex(a => a.patient === patientName.value) + 1)
 const now = ref(new Date())
 const minDate = computed(() => now.value.toLocaleDateString('en-CA'))
 const closedStatuses = ['Completed', 'Cancelled', 'No show']
 const activeVisitStatuses = ['Checked in', 'In progress']
-const patientAppointments = computed(() => ordered(clinic.appointments.filter(appointment =>
+const patientAppointments = computed(() => ordered((props.demo ? props.demo.appointments : clinic.appointments).filter(appointment =>
   appointment.patient.trim().toLowerCase() === patientName.value.toLowerCase()
 )))
 
@@ -228,13 +236,13 @@ function toggleAppointmentDetails(id) {
         <!-- BOOKING SCREEN -->
         <section v-else-if="currentPage === 'booking'" class="detail-screen" aria-labelledby="booking-heading">
           <h1 class="section-heading">{{ t('Book appointment') }}</h1>
-          <PatientBookingFlow :initial-date="bookingDate" @booked="goHome" />
+          <PatientBookingFlow :demo="demo" :initial-date="bookingDate" @booked="goHome" />
         </section>
 
         <!-- FEEDBACK SCREEN -->
         <section v-else-if="currentPage === 'feedback'" class="detail-screen" aria-labelledby="feedback-heading">
           <h1 id="feedback-heading" class="section-heading">{{ language === 'fr' ? 'Évaluez votre dernière visite' : 'Rate your recent visit' }}</h1>
-          <ClinicVisitSurvey :appointments="patientAppointments" :initial-appointment-id="surveyAppointmentId" />
+          <ClinicVisitSurvey :demo="demo" :appointments="patientAppointments" :initial-appointment-id="surveyAppointmentId" />
         </section>
 
         <!-- PROFILE AND NOTIFICATIONS -->
@@ -245,14 +253,14 @@ function toggleAppointmentDetails(id) {
 
         <section v-else-if="currentPage === 'notifications'" class="detail-screen" aria-labelledby="notifications-heading">
           <h1 id="notifications-heading" class="section-heading">{{ t("Notifications") }}</h1>
-          <p v-if="!syncState.notifications.length" class="screen-description">{{ t("No appointment notifications yet.") }}</p>
-          <article v-for="note in syncState.notifications" :key="note.id" class="detail-card">
+          <p v-if="!notifications.length" class="screen-description">{{ t("No appointment notifications yet.") }}</p>
+          <article v-for="note in notifications" :key="note.id" class="detail-card">
             <strong>{{ note.read_at ? 'Appointment update' : 'New appointment update' }}</strong>
             <p>{{ note.message }}</p>
             <small>{{ new Date(note.created_at).toLocaleString(language === 'fr' ? 'fr-CA' : 'en-CA') }}</small>
             <div class="cf-survey-notification-actions">
               <button v-if="note.event_type === 'visit_survey' && note.appointment_id" class="primary-button" type="button" @click="openSurvey(note.appointment_id)">{{ language === 'fr' ? 'Évaluer cette visite' : 'Rate this visit' }}</button>
-              <button v-if="!note.read_at" class="primary-button" type="button" @click="markRead(note.id)">{{ t("Mark as read") }}</button>
+              <button v-if="!note.read_at" class="primary-button" type="button" @click="readNotification(note.id)">{{ t("Mark as read") }}</button>
             </div>
           </article>
           </section>
