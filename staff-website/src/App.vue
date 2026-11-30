@@ -13,6 +13,7 @@ import {
 } from './services/clinicSync.js'
 import PatientWebApp from './Apps/patient/PatientWebApp.vue'
 import { clinic } from './Apps/shared/demoStore.js'
+import { createPatientDemo } from './Apps/patient/patientDemo.js'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { language, t } from './language.js'
 import { CLINIC_DAYS, CLINIC_HOURS, CLINIC_ADDRESS, CLINIC_PHONE, CLINIC_EMAIL } from './config/clinicDetails.js'
@@ -54,6 +55,7 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const currentUser = ref(null)
+const patientDemo = ref(null)
 const loading = ref(false)
 const accountMenuOpen = ref(false)
 const accountHeader = ref(null)
@@ -147,8 +149,24 @@ async function performSignIn() {
   error.value = ''
 }
 
+function openPatientDemo() {
+  if (loading.value || currentUser.value) return
+  patientDemo.value = createPatientDemo()
+  currentUser.value = { name: 'Demo Patient', email: '', role: 'patient', demo: true }
+  error.value = ''
+  email.value = ''
+  password.value = ''
+  window.scrollTo(0, 0)
+}
+
 // Logout
 function signOut() {
+  if (currentUser.value?.demo) {
+    closeAccountMenu()
+    currentUser.value = null
+    patientDemo.value = null
+    return
+  }
   closeAccountMenu()
   stopClinicSync()
 
@@ -223,6 +241,10 @@ async function signIn() {
           </button>
 
         </form>
+        <div class="demo-entry">
+          <button class="demo-button" type="button" :disabled="loading" @click="openPatientDemo">{{ headerText('Try Patient Demo', 'Essayer la démo patient') }}</button>
+          <p>{{ headerText('No account or password required.', 'Aucun compte ni mot de passe requis.') }}</p>
+        </div>
       </section>
     
         </div>
@@ -259,12 +281,14 @@ async function signIn() {
           </nav>
         </div>
       </header>
-      <SyncToolbar />
+      <div v-if="currentUser.demo" class="demo-banner" role="status">{{ headerText('Demo mode — sample data only. Changes are not saved to the clinic.', 'Mode démo — données fictives uniquement. Les changements ne sont pas enregistrés à la clinique.') }}</div>
+      <SyncToolbar v-else />
       <div id="website-workspace" tabindex="-1" class="website-workspace" :class="{ 'patient-workspace': currentUser.role === 'patient' }">
 
       <!-- PATIENT -->
       <PatientWebApp
         v-if="currentUser.role === 'patient'"
+        :demo="patientDemo"
       />
 
       <!-- DOCTOR / NURSE -->
@@ -387,6 +411,11 @@ input {
 .error {
   color: #b42318;
 }
+.demo-entry{margin-top:22px;border-top:1px solid #dce5ed;padding-top:18px;text-align:center}
+.demo-button{width:100%;background:#fff;border:2px solid #266fac;border-radius:9px;color:#266fac;padding:13px;font-weight:700;cursor:pointer}
+.demo-button:hover{background:#eef5fb}.demo-button:disabled{opacity:.55;cursor:not-allowed}
+.demo-entry p{font-size:13px;margin:8px 0 0}
+.demo-banner{padding:12px 20px;text-align:center;background:#edf6ff;color:#285b80;font-size:14px}
 
 .staff-header {
   position: sticky;
